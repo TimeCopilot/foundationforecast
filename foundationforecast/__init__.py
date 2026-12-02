@@ -6,6 +6,7 @@ from .core.conformal_aci import ACI
 from .core.conformal_pid import PID
 from .core.model_weight_cache import set_max_cached_models
 from .models import (
+    ChakraTS,
     ChakraTSOS,
     Chronos,
     ChronosFinetuningConfig,
@@ -28,6 +29,7 @@ __all__ = [
     "PID",
     "FoundationForecast",
     "set_max_cached_models",
+    "ChakraTS",
     "ChakraTSOS",
     "Chronos",
     "ChronosFinetuningConfig",

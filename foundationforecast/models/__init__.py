@@ -1,5 +1,6 @@
 import sys
 
+from .chakrats import ChakraTS
 from .chakrats_os import ChakraTSOS
 from .chronos import Chronos, ChronosFinetuningConfig
 from .ciproto import CIProto
@@ -14,6 +15,7 @@ from .timestral import Timestral
 from .toto import Toto
 
 __all__ = [
+    "ChakraTS",
     "ChakraTSOS",
     "Chronos",
     "ChronosFinetuningConfig",
