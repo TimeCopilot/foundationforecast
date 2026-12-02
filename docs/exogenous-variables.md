@@ -36,6 +36,7 @@ FoundationForecast uses **`supports_native_futr_exog()`** on the forecaster inst
 
 | Wrapper | `repo_id` / id pattern | Native futr exog | Notes |
 |---------|------------------------|------------------|-------|
+| **ChakraTS** | any `model=` the API lists (e.g. `chakra-ts`) | Yes | Hosted API via `X_df`; numeric and categorical known-future covariates |
 | **Chronos** | contains `chronos-2` (case-insensitive), e.g. `amazon/chronos-2` | Yes | Other Chronos checkpoints → error with `X_df` |
 | **CIProto** | `ContinuousIntelligence/ci-proto` | Yes | Requires `foundationforecast[ci-proto]`; upstream `future_covariates` |
 | **FlowState** | any | No | Use `exog_strategy=False` in multi-model runs |

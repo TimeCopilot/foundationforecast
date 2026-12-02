@@ -149,6 +149,7 @@ def _assert_quantile_monotonicity(model, fcst_df, ordered_q_cols):
             or "simons" in alias
             or "patchtst" in alias
             or "granite" in alias
+            or "chakrats" in alias
         ):
             assert fcst_df[c1].le(fcst_df[c2]).all()
         elif "tabpfn" in alias:
