@@ -36,6 +36,7 @@
 
 Below is the list of available foundation models. Click a model name for API details.
 
+- [ChakraTS-OS](api/models/foundation/models.md#foundationforecast.models.chakrats_os.ChakraTSOS) ([ChakraTS-OS-10M](https://huggingface.co/yhatlabs/ChakraTS-OS-10M); requires `yhatmodels>=0.1.1`) — 21 native quantiles (0.01–0.99), known-future `X_df`; [non-commercial weights](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md), licence accepted once with a yhatlabs.com account (`YHAT_MODELS_TOKEN`)
 - [Chronos](api/models/foundation/models.md#foundationforecast.models.chronos.Chronos) ([arXiv:2403.07815](https://arxiv.org/abs/2403.07815))
 - [CIProto](api/models/foundation/models.md#foundationforecast.models.ciproto.CIProto) ([ci-proto](https://huggingface.co/ContinuousIntelligence/ci-proto); requires `foundationforecast[ci-proto]` / `continuousintelligence>=0.1.1`) — native quantiles 0.1–0.9, known-future `X_df`, very long context; [ci-proto Code and Model Licence](https://github.com/continuousintelligence/ci/blob/main/LICENCE). Uses ci-proto, released by Continuous Intelligence. Continuous Intelligence does not endorse or approve this product or service.
 - [FlowState](api/models/foundation/models.md#foundationforecast.models.flowstate.FlowState) ([arXiv:2508.05287](https://arxiv.org/abs/2508.05287)) — Python 3.11–3.13

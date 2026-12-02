@@ -86,6 +86,7 @@ Pass any Hugging Face `repo_id` (or local checkpoint path) supported by the unde
 
 | Provider | Model | Forecast | CV | Anomalies | Intervals | Exogenous | Finetuning | License |
 | :-: | --- | :-: | :-: | :-: | :-: | :-: | :-: | --- |
+| <img src="https://yhatlabs.com/apple-touch-icon.png" width="28" alt="YHat Labs"> | [ChakraTS-OS](https://huggingface.co/yhatlabs/ChakraTS-OS-10M) | ✓ | ✓ | ✓ | ✓ | ✓¶ | | YHat Labs NC‖ |
 | <img src="https://timecopilot.s3.amazonaws.com/public/data/images/logos/amazon.png" width="28" alt="Amazon"> | [Chronos](https://arxiv.org/abs/2403.07815) | ✓ | ✓ | ✓ | ✓ | ✓¶ | ✓ | Apache-2.0 |
 | <img src="https://timecopilot.s3.amazonaws.com/public/data/images/logos/continuousintelligence.png" width="28" alt="Continuous Intelligence"> | [CIProto](https://huggingface.co/ContinuousIntelligence/ci-proto) | ✓ | ✓ | ✓ | ✓ | ✓¶ | | [ci-proto licence](https://github.com/continuousintelligence/ci/blob/main/LICENCE) |
 | <img src="https://timecopilot.s3.amazonaws.com/public/data/images/logos/ibm.png" width="28" alt="IBM"> | [FlowState](https://arxiv.org/abs/2508.05287) | ✓ | ✓ | ✓ | ✓ | | | Apache-2.0 |
@@ -111,7 +112,7 @@ Pass any Hugging Face `repo_id` (or local checkpoint path) supported by the unde
 
 Licenses verified against Hugging Face model cards. Check the model card for your `repo_id` when in doubt.
 
-¶ **Exogenous (native):** **Chronos** with `repo_id` containing `chronos-2` (e.g. `amazon/chronos-2`); **CIProto** (`ContinuousIntelligence/ci-proto`); **Simons** (`abel-lab/Simons-25M`, `Simons-60M`, `Simons-178M`, `Simons-297M`); **TimesFM** with **`google/timesfm-3.0-pytorch`**; **TimeGPT**; **T0** (`theforecastingcompany/t0-alpha`, `t0-beta`, `t0-gamma`); **TimeH2O** (`h2oai/timeh2o-v1`, not `-tiny`); **TiRex-2** (`NX-AI/TiRex-2` and other `TiRex-2-*` checkpoints, not TiRex 1.0); **Timestral** (`mistralai/Timestral-*`). Other hub models and other checkpoints in those families do not accept `X_df` under default `exog_strategy`. Set `exog_strategy=False` to ignore horizon exog in mixed `FoundationForecast` runs. See [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md#native-exog-by-checkpoint).
+¶ **Exogenous (native):** **ChakraTS-OS** (`yhatlabs/ChakraTS-OS-10M`); **Chronos** with `repo_id` containing `chronos-2` (e.g. `amazon/chronos-2`); **CIProto** (`ContinuousIntelligence/ci-proto`); **Simons** (`abel-lab/Simons-25M`, `Simons-60M`, `Simons-178M`, `Simons-297M`); **TimesFM** with **`google/timesfm-3.0-pytorch`**; **TimeGPT**; **T0** (`theforecastingcompany/t0-alpha`, `t0-beta`, `t0-gamma`); **TimeH2O** (`h2oai/timeh2o-v1`, not `-tiny`); **TiRex-2** (`NX-AI/TiRex-2` and other `TiRex-2-*` checkpoints, not TiRex 1.0); **Timestral** (`mistralai/Timestral-*`). Other hub models and other checkpoints in those families do not accept `X_df` under default `exog_strategy`. Set `exog_strategy=False` to ignore horizon exog in mixed `FoundationForecast` runs. See [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md#native-exog-by-checkpoint).
 
 <details><summary><strong>What this means for production</strong></summary>
 
@@ -123,6 +124,7 @@ Licenses verified against Hugging Face model cards. Check the model card for you
 - **TabPFN NC**‡: TabPFN-2.6+ and TabPFN-3 weights are non-commercial; production requires a [Prior Labs commercial license or API](https://docs.priorlabs.ai/models). First LOCAL use requires accepting terms at [ux.priorlabs.ai](https://ux.priorlabs.ai) (`TABPFN_TOKEN`). TabPFN-3 is LOCAL-only today.
 - **Community / Apache-2.0** (TiRex): TiRex 1.0 uses the [NXAI Community License](https://huggingface.co/NX-AI/TiRex/blob/main/LICENSE) (commercial limits for large enterprises); TiRex 2.0 is Apache-2.0.
 - **H2O.ai NC#** (TimeH2O): checkpoint weights are [non-commercial](https://huggingface.co/h2oai/timeh2o-v1) and gated on Hugging Face (accept terms and set `HF_TOKEN`); inference code is Apache-2.0 via `h2ofm`.
+- **YHat Labs NC‖** (ChakraTS-OS): checkpoint weights are under the [ChakraTS non-commercial license](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) (research, evaluation and benchmarks), accepted once with a yhatlabs.com account (`YHAT_MODELS_TOKEN`); inference code is Apache-2.0 via `yhatmodels`. Commercial use needs a separate license from YHat Labs.
 - **Nixtla API**§: hosted service via `NIXTLA_API_KEY`; production under [Nixtla terms/pricing](https://www.nixtla.io/docs), not open weights.
 - **Modified MIT∥** (Timestral): checkpoint weights use Mistral's [Modified MIT license](https://huggingface.co/mistralai/Timestral-209M) (companies above USD 20M monthly revenue need a commercial license from Mistral); inference code is Apache-2.0 via `timecopilot-timestral`.
 - **ci-proto licence** (CIProto): research and commercial use under the [ci-proto Code and Model Licence](https://github.com/continuousintelligence/ci/blob/main/LICENCE). Uses ci-proto, released by Continuous Intelligence. Continuous Intelligence does not endorse or approve this product or service.
@@ -135,6 +137,7 @@ Some models require specific Python versions (e.g. FlowState 3.11-3.13, TabPFN &
 
 <details><summary><strong>Example checkpoints &amp; API model IDs</strong></summary>
 
+- **ChakraTS-OS:** `yhatlabs/ChakraTS-OS-10M` (requires `yhatmodels>=0.1.1`; licence token `YHAT_MODELS_TOKEN`)
 - **Chronos:** `amazon/chronos-t5-{tiny,mini,small,base,large}`, `amazon/chronos-bolt-{tiny,mini,small,base}`, `amazon/chronos-2`
 - **CIProto:** `ContinuousIntelligence/ci-proto` (requires `foundationforecast[ci-proto]`)
 - **FlowState:** `ibm-research/flowstate`, `ibm-granite/granite-timeseries-flowstate-r1`
@@ -164,6 +167,7 @@ Recent additions and checkpoints (newest first). See the [changelog](https://git
 
 | When | What | Checkpoint / detail |
 |------|------|---------------------|
+| Dec 2026 | [**ChakraTS-OS**](https://huggingface.co/yhatlabs/ChakraTS-OS-10M) | `yhatlabs/ChakraTS-OS-10M` — ~10.6M zero-shot forecaster; 21 native quantiles (0.01–0.99), native `X_df`; requires `yhatmodels>=0.1.1` |
 | Nov 2026 | [**Simons**](https://huggingface.co/collections/abel-lab/simons-1-6ae3d4ce9705938e293c52dd) | `abel-lab/Simons-{25M,60M,178M,297M}` — requires `timecopilot-simons>=0.1.0`; native `X_df`; 9 quantiles (0.1–0.9); GIFT-Eval and fev-bench CI ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal ACI** | `ConformalIntervals(method=ACI())` — stateless replay of the Gibbs and Candès miscoverage update; works on every model ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal PID** | `ConformalIntervals(method=PID())` — online interval calibration that tracks the error quantile under distribution shift; works on every model ([v0.1.22](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.22.md)) |
