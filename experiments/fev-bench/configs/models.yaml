@@ -72,3 +72,11 @@ models:
       batch_size: 256
       clip_nonnegative: true
       snap_integer: true
+
+  yhatlabs--ChakraTS-OS-10M:
+    class: foundationforecast.models.chakrats_os.ChakraTSOS
+    reference_csv: chakrats-os-10m.csv
+    kwargs:
+      repo_id: yhatlabs/ChakraTS-OS-10M
+      alias: ChakraTS-OS-10M
+      batch_size: 64
