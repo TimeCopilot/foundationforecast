@@ -3,6 +3,10 @@ import sys
 import pytest
 
 
+def test_chakrats_import():
+    from foundationforecast.models.chakrats import ChakraTS  # noqa: F401
+
+
 def test_timegpt_import():
     # we are not testing timegpt since we need to make api calls to the timegpt api
     from foundationforecast.models.timegpt import TimeGPT  # noqa: F401
