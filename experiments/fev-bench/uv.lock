@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version < '3.12'",
@@ -1171,6 +1171,7 @@ dependencies = [
     { name = "torch" },
     { name = "transformers" },
     { name = "utilsforecast" },
+    { name = "yhatmodels" },
 ]
 
 [package.metadata]
@@ -1203,6 +1204,7 @@ requires-dist = [
     { name = "transformers", marker = "python_full_version < '3.13'", specifier = ">=4.41,<6" },
     { name = "transformers", marker = "python_full_version >= '3.13'", specifier = ">=4.48,<6" },
     { name = "utilsforecast", specifier = ">=0.2.15" },
+    { name = "yhatmodels", specifier = ">=0.1.1" },
 ]
 provides-extras = ["ci-proto", "plot", "prophet"]
 
@@ -6344,6 +6346,24 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/38/02/eef443559563ef8f2e10469387b8b1e97cb5efee95b288a56da60801f7ee/yarl-1.25.1-cp315-cp315t-win_amd64.whl", hash = "sha256:b13b88747769537f3d32e89e3a735da10c0a9e35d7322928c701b5f93d3afffd", size = 106811, upload-time = "2026-09-15T19:34:54.935Z" },
     { url = "https://files.pythonhosted.org/packages/88/91/41e284ca2cf5211e05dae031d126a3668aea88fa759df56e7e35c6ad25ba/yarl-1.25.1-cp315-cp315t-win_arm64.whl", hash = "sha256:783dd1467083f4d3f7722ad6a313f24c173e7571372738fcb7a6e6d1ba48df25", size = 101804, upload-time = "2026-09-15T19:34:57.231Z" },
     { url = "https://files.pythonhosted.org/packages/54/22/318c7980066769c6bcd9221ed2248294f5698811da099013098c670565ed/yarl-1.25.1-py3-none-any.whl", hash = "sha256:681c758b0490f9e96b78e5fa8e8dc6e648e9185bb6eaebe73183c33ea0c445f3", size = 63617, upload-time = "2026-09-15T19:34:59.616Z" },
+]
+
+[[package]]
+name = "yhatmodels"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
+    { name = "safetensors", version = "0.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "safetensors", version = "0.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "torch" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/af/09/c49b41c779f27a7cd04a13a3385b40579c6a2611cf872bc09372dca262f2/yhatmodels-0.1.1.tar.gz", hash = "sha256:13afe3efc0fd1d8531e8b84f7f23a306065d04745db1b8e0620a17d21e2a949d", size = 1721312, upload-time = "2026-11-27T02:44:28.987Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/9e/89d7a6a8e5ac4fa9c36b85c60c9a574f2a5482e4d127f4815f564d97f9a3/yhatmodels-0.1.1-py3-none-any.whl", hash = "sha256:0566c0d911a0d1803deab461366bf16c7ae2552281c3923b5a8ac33fbe6f56d0", size = 64549, upload-time = "2026-11-27T02:44:27.614Z" },
 ]
 
 [[package]]
