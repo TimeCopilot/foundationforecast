@@ -72,6 +72,7 @@ dependencies = [
   "transformers>=4.41,<6 ; python_full_version < '3.13'",
   "transformers>=4.48,<6 ; python_full_version >= '3.13'",
   "utilsforecast>=0.2.15",
+  "yhatlabs>=0.2.3",
 ]
 description = "Foundation time series forecasting models"
 license = "Apache-2.0"
