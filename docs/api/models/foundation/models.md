@@ -1,5 +1,16 @@
 # `foundationforecast.models`
 
+::: foundationforecast.models.chakrats_os.ChakraTSOS
+    options:
+        show_root_heading: true
+        show_root_full_path: false
+        members:
+            - forecast
+            - cross_validation
+            - detect_anomalies
+            - plot
+            - supports_native_futr_exog
+
 ::: foundationforecast.models.chronos.Chronos
     options:
         show_root_heading: true
