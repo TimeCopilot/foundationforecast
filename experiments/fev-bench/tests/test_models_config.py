@@ -43,6 +43,16 @@ def test_chronos_2_registered():
     assert entry["kwargs"]["repo_id"] == "amazon/chronos-2"
 
 
+def test_chronos_3_registered_with_submission_settings():
+    models = load_models_config()
+    entry = models["amazon--chronos-3-base"]
+    assert entry["class"] == "foundationforecast.models.chronos.Chronos"
+    assert entry["reference_csv"] == "chronos-3-base.csv"
+    assert entry["kwargs"]["repo_id"] == "amazon/chronos-3-base"
+    assert entry["kwargs"]["cross_learning"] is True
+    assert entry["kwargs"]["batch_size"] == 128
+
+
 def test_timesfm_3_registered_with_leaderboard_reference():
     models = load_models_config()
     entry = models["google--timesfm-3.0-pytorch"]

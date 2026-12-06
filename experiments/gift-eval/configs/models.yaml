@@ -71,6 +71,19 @@ models:
       alias: Chronos-2
       batch_size: 16
 
+  # No official GIFT-Eval results for Chronos-3 yet; add reference_slug and a
+  # ci_subset job once they are on Salesforce/GIFT-Eval.
+  amazon--chronos-3-base:
+    class: foundationforecast.models.chronos.Chronos
+    reference_slug: null
+    max_length: null
+    predictor_batch_size: 16
+    kwargs:
+      repo_id: amazon/chronos-3-base
+      alias: Chronos-3-Base
+      batch_size: 128
+      cross_learning: true
+
   autogluon--chronos-2-synth:
     class: foundationforecast.models.chronos.Chronos
     reference_slug: chronos-2-synth

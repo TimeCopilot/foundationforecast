@@ -10,6 +10,15 @@ def test_t0_beta_registered_in_models_yaml():
     assert entry["kwargs"]["alias"] == "t0-beta"
 
 
+def test_chronos_3_registered_without_reference():
+    models = load_models_config()
+    entry = models["amazon--chronos-3-base"]
+    assert entry["class"] == "foundationforecast.models.chronos.Chronos"
+    assert entry["reference_slug"] is None
+    assert entry["kwargs"]["repo_id"] == "amazon/chronos-3-base"
+    assert entry["kwargs"]["cross_learning"] is True
+
+
 def test_t0_gamma_registered_with_leaderboard_settings():
     models = load_models_config()
     entry = models["theforecastingcompany--t0-gamma"]
