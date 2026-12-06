@@ -89,7 +89,6 @@ When adding a new foundation model:
 
 **foundationforecast** uses forked Python packages maintained under custom names on PyPI:
 
-- **chronos-forecasting** — [`timecopilot-chronos-forecasting`](https://pypi.org/project/timecopilot-chronos-forecasting/)
 - **kumo-forecast** — [`timecopilot-kumo-forecast`](https://pypi.org/project/timecopilot-kumo-forecast/) (inference-only packaging of [NVIDIA Kumo-TS](https://github.com/NVIDIA/Kumo-TS))
 - **timesfm** — [`timecopilot-timesfm`](https://pypi.org/project/timecopilot-timesfm/)
 - **tirex** — [`timecopilot-tirex`](https://pypi.org/project/timecopilot-tirex/)
@@ -104,6 +103,10 @@ Upstream (optional extra, not a fork):
 FlowState and PatchTST-FM use upstream [`granite-tsfm`](https://pypi.org/project/granite-tsfm/)
 (`>=0.3.9`; PatchTST-FM r2 requires overlapping-patch support). The former
 `timecopilot-granite-tsfm` fork is no longer a dependency.
+
+Chronos uses upstream [`chronos-forecasting`](https://pypi.org/project/chronos-forecasting/)
+(`>=3.0`; Chronos-3 needs `transformers>=5`). The former
+`timecopilot-chronos-forecasting` fork is no longer a dependency.
 
 Simons uses upstream [`simons-forecasting`](https://pypi.org/project/simons-forecasting/)
 (`>=0.1.3`; import name stays `simons`).

@@ -67,7 +67,7 @@ Your DataFrame needs three columns: `unique_id`, `ds`, and `y`. For best results
 ## Highlights
 
 - 📐 **Conformal prediction intervals.** Use `ConformalIntervals` to calibrate any model's `level` / `quantiles` from point-forecast errors, with optional finite-sample correction or adaptive `PID` / `ACI` replay; see the [guide](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/conformal-prediction.md) and [example notebook](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/examples/conformal-prediction.ipynb).
-- 📈 **Exogenous variables (covariates).** Pass known-future features with **`X_df`** on `forecast()` (and exog columns in `df` for `cross_validation()`). Native support on Chronos-2, Simons, TimesFM-3, TimeGPT, T0, TimeH2O, TiRex-2, and Timestral; see [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md) and the [example notebook](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/examples/exogenous-variables.ipynb).
+- 📈 **Exogenous variables (covariates).** Pass known-future features with **`X_df`** on `forecast()` (and exog columns in `df` for `cross_validation()`). Native support on Chronos-2, Chronos-3, Simons, TimesFM-3, TimeGPT, T0, TimeH2O, TiRex-2, and Timestral; see [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md) and the [example notebook](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/examples/exogenous-variables.ipynb).
 - 💸 **Full GIFT-Eval replication for $37.** 16 models, 97 dataset configurations each, in about 34 GPU-hours, every model with an official submission within 2% of its leaderboard MASE/CRPS. TimesFM 3 is the most accurate, for under $8. Read the [writeup](https://github.com/TimeCopilot/foundationforecast/blob/main/experiments/gift-eval/README.md).
 - 🎯 **Benchmark replication in CI.** Wrappers are regression-tested against official leaderboard submissions: [`experiments/gift-eval`](https://github.com/TimeCopilot/foundationforecast/tree/main/experiments/gift-eval) (GIFT-Eval MASE/CRPS on Modal GPU) and [`experiments/fev-bench`](https://github.com/TimeCopilot/foundationforecast/tree/main/experiments/fev-bench) (fev-bench `test_error` on known-dynamic tasks). [CI](https://github.com/TimeCopilot/foundationforecast/actions/workflows/ci.yaml) re-runs these checks on every change.
 - 🚀 **GPU-native**. Automatically runs on GPU when available, without model-specific device configuration.
@@ -111,7 +111,7 @@ Pass any Hugging Face `repo_id` (or local checkpoint path) supported by the unde
 
 Licenses verified against Hugging Face model cards. Check the model card for your `repo_id` when in doubt.
 
-¶ **Exogenous (native):** **Chronos** with `repo_id` containing `chronos-2` (e.g. `amazon/chronos-2`); **CIProto** (`ContinuousIntelligence/ci-proto`); **Simons** (`abel-lab/Simons-25M`, `Simons-60M`, `Simons-178M`, `Simons-297M`); **TimesFM** with **`google/timesfm-3.0-pytorch`**; **TimeGPT**; **T0** (`theforecastingcompany/t0-alpha`, `t0-beta`, `t0-gamma`); **TimeH2O** (`h2oai/timeh2o-v1`, not `-tiny`); **TiRex-2** (`NX-AI/TiRex-2` and other `TiRex-2-*` checkpoints, not TiRex 1.0); **Timestral** (`mistralai/Timestral-*`). Other hub models and other checkpoints in those families do not accept `X_df` under default `exog_strategy`. Set `exog_strategy=False` to ignore horizon exog in mixed `FoundationForecast` runs. See [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md#native-exog-by-checkpoint).
+¶ **Exogenous (native):** **Chronos** with `repo_id` containing `chronos-2` or `chronos-3` (e.g. `amazon/chronos-2`, `amazon/chronos-3-base`); **CIProto** (`ContinuousIntelligence/ci-proto`); **Simons** (`abel-lab/Simons-25M`, `Simons-60M`, `Simons-178M`, `Simons-297M`); **TimesFM** with **`google/timesfm-3.0-pytorch`**; **TimeGPT**; **T0** (`theforecastingcompany/t0-alpha`, `t0-beta`, `t0-gamma`); **TimeH2O** (`h2oai/timeh2o-v1`, not `-tiny`); **TiRex-2** (`NX-AI/TiRex-2` and other `TiRex-2-*` checkpoints, not TiRex 1.0); **Timestral** (`mistralai/Timestral-*`). Other hub models and other checkpoints in those families do not accept `X_df` under default `exog_strategy`. Set `exog_strategy=False` to ignore horizon exog in mixed `FoundationForecast` runs. See [Exogenous variables](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/exogenous-variables.md#native-exog-by-checkpoint).
 
 <details><summary><strong>What this means for production</strong></summary>
 
@@ -135,7 +135,7 @@ Some models require specific Python versions (e.g. FlowState 3.11-3.13, TabPFN &
 
 <details><summary><strong>Example checkpoints &amp; API model IDs</strong></summary>
 
-- **Chronos:** `amazon/chronos-t5-{tiny,mini,small,base,large}`, `amazon/chronos-bolt-{tiny,mini,small,base}`, `amazon/chronos-2`
+- **Chronos:** `amazon/chronos-t5-{tiny,mini,small,base,large}`, `amazon/chronos-bolt-{tiny,mini,small,base}`, `amazon/chronos-2`, `amazon/chronos-3-{tiny,mini,small,base,large}`
 - **CIProto:** `ContinuousIntelligence/ci-proto` (requires `foundationforecast[ci-proto]`)
 - **FlowState:** `ibm-research/flowstate`, `ibm-granite/granite-timeseries-flowstate-r1`
 - **Kumo:** `nvidia/Kumo-Forecast` (point forecasts; requires `timecopilot-kumo-forecast>=0.1.0`)
@@ -164,7 +164,7 @@ Recent additions and checkpoints (newest first). See the [changelog](https://git
 
 | When | What | Checkpoint / detail |
 |------|------|---------------------|
-| Nov 2026 | [**Simons**](https://huggingface.co/collections/abel-lab/simons-1-6ae3d4ce9705938e293c52dd) | `abel-lab/Simons-{25M,60M,178M,297M}` — requires `timecopilot-simons>=0.1.0`; native `X_df`; 9 quantiles (0.1–0.9); GIFT-Eval and fev-bench CI ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
+| Nov 2026 | [**Simons**](https://huggingface.co/collections/abel-lab/simons-1-6ae3d4ce9705938e293c52dd) | `abel-lab/Simons-{25M,60M,178M,297M}` — requires `simons-forecasting>=0.1.3`; native `X_df`; 9 quantiles (0.1–0.9); GIFT-Eval and fev-bench CI ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal ACI** | `ConformalIntervals(method=ACI())` — stateless replay of the Gibbs and Candès miscoverage update; works on every model ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal PID** | `ConformalIntervals(method=PID())` — online interval calibration that tracks the error quantile under distribution shift; works on every model ([v0.1.22](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.22.md)) |
 | Nov 2026 | [**CIProto**](https://huggingface.co/ContinuousIntelligence/ci-proto) | `ContinuousIntelligence/ci-proto` — ~167M zero-shot forecaster; 16k context, 9 native quantiles (0.1–0.9), native `X_df`; install with `foundationforecast[ci-proto]` ([v0.1.21](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.21.md)) |
