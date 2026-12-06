@@ -1,14 +1,19 @@
+import pandas as pd
 import pytest
 import torch
+from chronos import Chronos3Pipeline
 
-from tests.helpers import generate_series
+from tests.helpers import generate_panel_with_futr_exog, generate_series
 from foundationforecast.models.chronos import (
     Chronos,
     ChronosFinetuningConfig,
+    _is_daily_or_coarser,
     _QuantileBatchPredictor,
 )
 
 pytestmark = pytest.mark.models
+
+CHRONOS_3 = "amazon/chronos-3-tiny"
 
 
 def test_chronos_default_dtype_is_float32():
@@ -168,3 +173,91 @@ def test_oom_backoff_non_adaptive_pipeline_reraises_without_batch_size():
     assert len(model.calls) == 1
     assert "batch_size" not in model.calls[0]
     assert predict.batch_size == 16
+
+
+@pytest.mark.parametrize(
+    ("freq", "expected"),
+    [
+        ("30min", False),
+        ("h", False),
+        ("D", True),
+        ("B", True),
+        ("W", True),
+        ("MS", True),
+    ],
+)
+def test_is_daily_or_coarser(freq, expected):
+    assert _is_daily_or_coarser(freq) is expected
+
+
+@pytest.mark.parametrize("cross_learning", [False, True])
+@pytest.mark.parametrize(("freq", "trend"), [("h", False), ("D", True)])
+def test_chronos3_predict_kwargs(cross_learning, freq, trend):
+    model = Chronos(repo_id=CHRONOS_3, cross_learning=cross_learning)
+    pipeline = Chronos3Pipeline.__new__(Chronos3Pipeline)
+    assert model._predict_kwargs(pipeline, freq) == {
+        "cross_learning": cross_learning,
+        "trend_differencing": trend,
+    }
+
+
+def test_chronos_bolt_gets_no_grouped_predict_kwargs():
+    model = Chronos(repo_id="amazon/chronos-bolt-tiny", cross_learning=True)
+    with model._get_model() as pipeline:
+        assert model._predict_kwargs(pipeline, "D") == {}
+
+
+def test_chronos3_supports_native_futr_exog():
+    assert Chronos(repo_id=CHRONOS_3).supports_native_futr_exog()
+    assert not Chronos(repo_id="amazon/chronos-bolt-tiny").supports_native_futr_exog()
+
+
+def test_chronos3_cross_learning_off_keeps_series_independent():
+    df = generate_series(n_series=4, freq="D", min_length=60, max_length=60)
+    model = Chronos(repo_id=CHRONOS_3, alias="Chronos-3", batch_size=4)
+    panel = model.forecast(df, h=7, freq="D")
+    alone = model.forecast(df[df["unique_id"] == "0"], h=7, freq="D")
+    pd.testing.assert_series_equal(
+        panel.loc[panel["unique_id"] == "0", "Chronos-3"].reset_index(drop=True),
+        alone["Chronos-3"].reset_index(drop=True),
+        atol=1e-5,
+    )
+
+
+def test_chronos3_cross_learning_reaches_the_pipeline():
+    df = generate_series(n_series=4, freq="D", min_length=60, max_length=60)
+    off = Chronos(repo_id=CHRONOS_3, alias="m", batch_size=4).forecast(df, h=7)
+    on = Chronos(
+        repo_id=CHRONOS_3, alias="m", batch_size=4, cross_learning=True
+    ).forecast(df, h=7)
+    assert not off["m"].equals(on["m"])
+
+
+def test_chronos3_native_levels_beyond_0_1_and_0_9():
+    df = generate_series(n_series=2, freq="D", min_length=60, max_length=60)
+    # Chronos-3 clips forecasts of non-negative series at 0, which ties the tails.
+    df["y"] -= 10
+    fcst = Chronos(repo_id=CHRONOS_3, alias="m").forecast(df, h=7, level=[80, 98])
+    assert (fcst["m-lo-98"] < fcst["m-lo-80"]).all()
+    assert (fcst["m-hi-98"] > fcst["m-hi-80"]).all()
+
+
+def test_chronos3_forecasts_with_futr_exog():
+    df, X_df, _ = generate_panel_with_futr_exog(
+        2, freq="D", h=5, min_length=60, max_length=60
+    )
+    fcst = Chronos(repo_id=CHRONOS_3, alias="m").forecast(
+        df, h=5, X_df=X_df, level=[90]
+    )
+    assert len(fcst) == 10
+    assert fcst[["m", "m-lo-90", "m-hi-90"]].notna().all().all()
+
+
+def test_chronos3_finetuning_raises():
+    df = generate_series(n_series=1, freq="D", min_length=40, max_length=40)
+    model = Chronos(
+        repo_id=CHRONOS_3,
+        finetuning_config=ChronosFinetuningConfig(finetune_steps=1),
+    )
+    with pytest.raises(ValueError, match="Chronos-3"):
+        model.forecast(df, h=3)
