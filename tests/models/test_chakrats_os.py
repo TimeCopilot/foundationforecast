@@ -1,4 +1,3 @@
-import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -93,8 +92,20 @@ def test_load_model_keeps_the_checkpoint_window(mocker, device):
     model = ChakraTSOS(repo_id="/tmp/chakrats-local")
     model.device = device
     assert model._load_model() is loaded
-    mocked.assert_called_once_with("/tmp/chakrats-local", device=device)
+    mocked.assert_called_once_with(
+        "/tmp/chakrats-local", device=device, accept_license=False
+    )
     assert all("max_context" not in p for p in loaded.presets.values())
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_license_accepted_is_passed_to_yhatmodels(mocker, accepted):
+    mocked = mocker.patch(
+        "foundationforecast.models.chakrats_os.YHatChakraTS.from_pretrained",
+        return_value=SimpleNamespace(presets={}),
+    )
+    ChakraTSOS(license_accepted=accepted)._load_model()
+    assert mocked.call_args.kwargs["accept_license"] is accepted
 
 
 def test_context_length_sets_the_window(mocker):
@@ -117,13 +128,9 @@ def test_cross_series_only_without_covariates(mocker):
     assert backend.forecast.call_args.kwargs["cross_series"] is True
 
 
-@pytest.mark.skipif(
-    not os.environ.get("YHAT_MODELS_TOKEN"),
-    reason="the weights' licence is accepted with YHAT_MODELS_TOKEN",
-)
 def test_chakrats_os_forecasts_native_quantiles():
     df = generate_series(2, freq="D", min_length=60, max_length=60)
-    model = ChakraTSOS(alias="ChakraTS-OS-10M", batch_size=2)
+    model = ChakraTSOS(alias="ChakraTS-OS-10M", batch_size=2, license_accepted=True)
     fcst = model.forecast(df, h=5, freq="D", quantiles=[0.1, 0.5, 0.9])
     assert (fcst["ChakraTS-OS-10M-q-10"] <= fcst["ChakraTS-OS-10M"]).all()
     assert (fcst["ChakraTS-OS-10M"] <= fcst["ChakraTS-OS-10M-q-90"]).all()
