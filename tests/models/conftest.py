@@ -1,4 +1,3 @@
-import os
 import sys
 
 from foundationforecast.core.conformal import ConformalIntervals
@@ -67,9 +66,8 @@ models = [
 if is_ciproto_available():
     models.append(CIProto(context_length=64, batch_size=2))
 
-# ChakraTS-OS weights download after a one-time licence acceptance (YHAT_MODELS_TOKEN).
-if os.environ.get("YHAT_MODELS_TOKEN"):
-    models.append(ChakraTSOS(batch_size=2))
+# ChakraTS-OS weights are non-commercial; the test suite accepts the license in code.
+models.append(ChakraTSOS(batch_size=2, license_accepted=True))
 
 if sys.version_info >= (3, 11):
     from foundationforecast.models.tirex import TiRex

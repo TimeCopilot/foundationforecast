@@ -122,6 +122,7 @@ def test_chakrats_os_10m_registered_with_leaderboard_reference():
     assert entry["reference_csv"] == "chakrats-os-10m.csv"
     assert entry["kwargs"]["repo_id"] == "yhatlabs/ChakraTS-OS-10M"
     assert entry["kwargs"]["alias"] == "ChakraTS-OS-10M"
+    assert entry["kwargs"]["license_accepted"] is True
 
 
 def test_model_python_defaults_unless_overridden():

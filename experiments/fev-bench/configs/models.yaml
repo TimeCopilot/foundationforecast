@@ -80,3 +80,4 @@ models:
       repo_id: yhatlabs/ChakraTS-OS-10M
       alias: ChakraTS-OS-10M
       batch_size: 64
+      license_accepted: true
