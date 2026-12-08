@@ -115,6 +115,16 @@ def test_timeh2o_registered_with_leaderboard_reference():
     assert kwargs["snap_integer"] is True
 
 
+def test_chakrats_os_10m_registered_with_leaderboard_reference():
+    models = load_models_config()
+    entry = models["yhatlabs--ChakraTS-OS-10M"]
+    assert entry["class"] == "foundationforecast.models.chakrats_os.ChakraTSOS"
+    assert entry["reference_csv"] == "chakrats-os-10m.csv"
+    assert entry["kwargs"]["repo_id"] == "yhatlabs/ChakraTS-OS-10M"
+    assert entry["kwargs"]["alias"] == "ChakraTS-OS-10M"
+    assert entry["kwargs"]["license_accepted"] is True
+
+
 def test_model_python_defaults_unless_overridden():
     from src.eval.models import model_python
 

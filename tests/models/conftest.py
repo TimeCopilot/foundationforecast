@@ -1,6 +1,7 @@
 import sys
 
 from foundationforecast.core.conformal import ConformalIntervals
+from foundationforecast.models.chakrats_os import ChakraTSOS
 from foundationforecast.models.chronos import Chronos
 from foundationforecast.models.ciproto import CIProto, is_ciproto_available
 from foundationforecast.models.kumo import Kumo
@@ -64,6 +65,9 @@ models = [
 
 if is_ciproto_available():
     models.append(CIProto(context_length=64, batch_size=2))
+
+# ChakraTS-OS weights are non-commercial; the test suite accepts the license in code.
+models.append(ChakraTSOS(batch_size=2, license_accepted=True))
 
 if sys.version_info >= (3, 11):
     from foundationforecast.models.tirex import TiRex
