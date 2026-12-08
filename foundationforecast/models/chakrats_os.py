@@ -18,7 +18,7 @@ from ..core.utils import PanelData
 class ChakraTSOS(ExogCapableForecaster):
     """
     ChakraTS-OS is YHat Labs' family of open time series foundation models for
-    zero-shot probabilistic forecasting. ChakraTS-OS-10M is a 10.6M-parameter
+    probabilistic forecasting. ChakraTS-OS-10M is a 10.6M-parameter
     decoder-only transformer over patches that reads a series together with its
     known-future covariates (attention across time and across the series'
     variables) and returns 21 native quantiles (0.01–0.99). See the
@@ -37,6 +37,7 @@ class ChakraTSOS(ExogCapableForecaster):
         reuse_loaded_model: bool = True,
         exog_strategy: ExogStrategyConfig = "auto",
         prediction_intervals: ConformalIntervals | None = None,
+        license_accepted: bool = False,
     ):
         # ruff: noqa: E501
         """
@@ -75,18 +76,26 @@ class ChakraTSOS(ExogCapableForecaster):
                 set, ``forecast()`` replaces native quantiles with conformal
                 intervals calibrated on cross-validation errors of the point
                 forecast. See the conformal prediction docs. Defaults to None.
+            license_accepted (bool, optional): Set to True to confirm that you
+                have read and accept the ChakraTS non-commercial license of the
+                weights
+                (https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md);
+                the weights then download with no further step. Defaults to
+                False, which accepts the license once with a yhatlabs.com
+                account instead (see Notes).
 
         Notes:
             **Requirements:**
 
-            - ``yhatmodels>=0.1.1`` (Python 3.10+, PyTorch 2.4+).
+            - ``yhatmodels>=0.1.3`` (Python 3.10+, PyTorch 2.4+).
             - The weights are free to download from Hugging Face under the
               ChakraTS **non-commercial** license (research, evaluation and
-              benchmarks). The license is accepted once with a yhatlabs.com
-              account at
-              https://yhatlabs.com/models/license?license=chakra-nc-1.0&model=ChakraTS-OS-10M;
-              set the token that page shows as ``YHAT_MODELS_TOKEN``. It is
-              checked once, before the first download.
+              benchmarks). Accept it in code with ``license_accepted=True``,
+              or once with a yhatlabs.com account at
+              https://yhatlabs.com/models/license?license=chakra-nc-1.0&model=ChakraTS-OS-10M
+              (set the token that page shows as ``YHAT_MODELS_TOKEN``). It is
+              checked once, before the first download; weights loaded from a
+              local directory are not checked.
 
             **Available models:**
 
@@ -124,10 +133,13 @@ class ChakraTSOS(ExogCapableForecaster):
         self.cross_series = cross_series
         self.batch_size = batch_size
         self.alias = alias
+        self.license_accepted = license_accepted
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     def _load_model(self) -> YHatChakraTS:
-        model = YHatChakraTS.from_pretrained(self.repo_id, device=self.device)
+        model = YHatChakraTS.from_pretrained(
+            self.repo_id, device=self.device, accept_license=self.license_accepted
+        )
         if self.context_length is not None:
             model.presets = {
                 name: dict(settings, max_context=self.context_length)
