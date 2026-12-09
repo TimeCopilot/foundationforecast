@@ -481,6 +481,10 @@ class Chronos(ExogCapableForecaster):
                 axis=-1,
             )
         else:
+            if grouped:
+                # Same grouping as the quantile path, so asking for intervals
+                # cannot change which series share a cross-learning batch.
+                predict_kwargs["batch_size"] = self.batch_size
             fcsts = [
                 model.predict(
                     batch,
