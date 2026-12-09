@@ -261,3 +261,33 @@ def test_chronos3_finetuning_raises():
     )
     with pytest.raises(ValueError, match="Chronos-3"):
         model.forecast(df, h=3)
+
+
+class _RecordingChronos3(Chronos3Pipeline):
+    """Chronos-3 stand-in that records ``predict`` kwargs; no weights needed."""
+
+    quantiles = [0.1, 0.5, 0.9]
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def predict(self, inputs, prediction_length=None, **kwargs):
+        self.calls.append(kwargs)
+        return [torch.zeros(1, 3, prediction_length) for _ in range(len(inputs))]
+
+
+def test_chronos3_point_forecast_uses_configured_batch_size():
+    pipeline = _RecordingChronos3()
+    model = Chronos(repo_id=CHRONOS_3, batch_size=256, cross_learning=True)
+    batches = [torch.zeros(4, 10), torch.zeros(2, 10)]
+    mean, quantiles = model._predict(
+        pipeline,
+        batches,  # type: ignore[arg-type]
+        h=3,
+        quantiles=None,
+        freq="h",
+    )
+    assert mean.shape == (6, 3)
+    assert quantiles is None
+    assert [c["batch_size"] for c in pipeline.calls] == [256, 256]
+    assert all(c["cross_learning"] is True for c in pipeline.calls)
