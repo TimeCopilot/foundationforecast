@@ -78,11 +78,15 @@ def _is_daily_or_coarser(freq: str) -> bool:
 class _QuantileBatchPredictor:
     """Call ``model.predict_quantiles`` per batch, backing off on CUDA OOM.
 
-    When ``adaptive_batch_size`` is set (Chronos-2 and Chronos-3 pipelines
-    accept a ``batch_size`` inference argument), a ``torch.cuda.OutOfMemoryError``
+    When ``pass_batch_size`` is set (Chronos-2 and Chronos-3 pipelines accept a
+    ``batch_size`` inference argument), it is forwarded on every call. When
+    ``adaptive_batch_size`` is also set, a ``torch.cuda.OutOfMemoryError``
     halves the inference batch size and retries. The reduced size is kept for
-    later batches. Other pipelines, or a batch size that cannot be halved
-    further, re-raise the error.
+    later batches. Otherwise, or when the batch size cannot be halved further,
+    the error is re-raised.
+
+    Cross-learning must not adapt: upstream groups series within each
+    inference batch, so a smaller batch would change the forecasts.
     """
 
     def __init__(
@@ -92,6 +96,7 @@ class _QuantileBatchPredictor:
         prediction_length: int,
         quantile_levels: list[float],
         batch_size: int,
+        pass_batch_size: bool,
         adaptive_batch_size: bool,
         predict_kwargs: dict[str, Any] | None = None,
     ) -> None:
@@ -102,11 +107,12 @@ class _QuantileBatchPredictor:
             **(predict_kwargs or {}),
         }
         self.batch_size = batch_size
-        self.adaptive_batch_size = adaptive_batch_size
+        self.pass_batch_size = pass_batch_size
+        self.adaptive_batch_size = pass_batch_size and adaptive_batch_size
 
     def __call__(self, batch: Any) -> Any:
         kwargs = dict(self.kwargs)
-        if self.adaptive_batch_size:
+        if self.pass_batch_size:
             kwargs["batch_size"] = self.batch_size
         while True:
             try:
@@ -457,7 +463,8 @@ class Chronos(ExogCapableForecaster):
                 prediction_length=h,
                 quantile_levels=backend_qs,
                 batch_size=self.batch_size,
-                adaptive_batch_size=grouped,
+                pass_batch_size=grouped,
+                adaptive_batch_size=not self.cross_learning,
                 predict_kwargs=predict_kwargs,
             )
             fcsts = [predict_quantiles(batch) for batch in tqdm(dataset)]
