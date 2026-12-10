@@ -122,12 +122,15 @@ class _FakeOOMPipeline:
         return ("quantiles", "mean", batch)
 
 
-def _oom_predictor(model, *, batch_size: int, adaptive: bool):
+def _oom_predictor(
+    model, *, batch_size: int, adaptive: bool, pass_batch_size: bool | None = None
+):
     return _QuantileBatchPredictor(
         model,
         prediction_length=3,
         quantile_levels=[0.1, 0.5, 0.9],
         batch_size=batch_size,
+        pass_batch_size=adaptive if pass_batch_size is None else pass_batch_size,
         adaptive_batch_size=adaptive,
     )
 
@@ -172,6 +175,15 @@ def test_oom_backoff_non_adaptive_pipeline_reraises_without_batch_size():
         predict("b0")
     assert len(model.calls) == 1
     assert "batch_size" not in model.calls[0]
+    assert predict.batch_size == 16
+
+
+def test_oom_without_backoff_forwards_batch_size_and_reraises():
+    model = _FakeOOMPipeline(fail_times=1)
+    predict = _oom_predictor(model, batch_size=16, adaptive=False, pass_batch_size=True)
+    with pytest.raises(torch.cuda.OutOfMemoryError):
+        predict("b0")
+    assert [c["batch_size"] for c in model.calls] == [16]
     assert predict.batch_size == 16
 
 
@@ -291,3 +303,31 @@ def test_chronos3_point_forecast_uses_configured_batch_size():
     assert quantiles is None
     assert [c["batch_size"] for c in pipeline.calls] == [256, 256]
     assert all(c["cross_learning"] is True for c in pipeline.calls)
+
+
+class _OOMChronos3(_RecordingChronos3):
+    """Chronos-3 stand-in whose ``predict_quantiles`` always runs out of memory."""
+
+    def predict_quantiles(self, inputs, **kwargs):
+        self.calls.append(kwargs)
+        raise torch.cuda.OutOfMemoryError("fake OOM")
+
+
+@pytest.mark.parametrize(
+    ("cross_learning", "expected_batch_sizes"),
+    [(True, [256]), (False, [256, 128, 64, 32, 16, 8, 4, 2, 1])],
+)
+def test_chronos3_oom_backoff_only_without_cross_learning(
+    cross_learning, expected_batch_sizes
+):
+    pipeline = _OOMChronos3()
+    model = Chronos(repo_id=CHRONOS_3, batch_size=256, cross_learning=cross_learning)
+    with pytest.raises(torch.cuda.OutOfMemoryError):
+        model._predict(
+            pipeline,
+            [torch.zeros(4, 10)],  # type: ignore[arg-type]
+            h=3,
+            quantiles=[0.1, 0.5, 0.9],
+            freq="h",
+        )
+    assert [c["batch_size"] for c in pipeline.calls] == expected_batch_sizes
