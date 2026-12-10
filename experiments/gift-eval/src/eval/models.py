@@ -42,6 +42,10 @@ def build_model(
     reference = spec.get("reference_slug")
     if reference is not None and "alias" not in kwargs:
         kwargs["alias"] = reference
+    if isinstance(kwargs.get("dtype"), str):
+        import torch
+
+        kwargs["dtype"] = getattr(torch, kwargs["dtype"])
     return model_cls(**kwargs)
 
 

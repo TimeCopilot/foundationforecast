@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 from numpy.testing import assert_allclose
@@ -32,7 +33,7 @@ def load_reference_results(
     cache_root.mkdir(parents=True, exist_ok=True)
     cache_file = cache_root / f"{model_slug}_all_results.csv"
     if not cache_file.exists():
-        url = f"{GIFT_EVAL_RESULTS_BASE}/{model_slug}/all_results.csv"
+        url = f"{GIFT_EVAL_RESULTS_BASE}/{quote(model_slug)}/all_results.csv"
         df = pd.read_csv(url)
         df.to_csv(cache_file, index=False)
     return pd.read_csv(cache_file)
