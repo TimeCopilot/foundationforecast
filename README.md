@@ -160,10 +160,11 @@ Some models require specific Python versions (e.g. FlowState 3.11-3.13, TabPFN &
 
 ## News
 
-Recent additions and checkpoints (newest first). See the [changelog](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md) for full release notes.
+Recent additions and checkpoints (newest first). See the [changelog](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.26.md) for full release notes.
 
 | When | What | Checkpoint / detail |
 |------|------|---------------------|
+| Dec 2026 | [**Chronos-3**](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language) | `amazon/chronos-3-{tiny,mini,small,base,large}` — Amazon's new Chronos; 103 native quantiles (0.001–0.999), native `X_df`, optional `cross_learning`; GIFT-Eval and fev-bench CI ([v0.1.26](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.26.md)) |
 | Nov 2026 | [**Simons**](https://huggingface.co/collections/abel-lab/simons-1-6ae3d4ce9705938e293c52dd) | `abel-lab/Simons-{25M,60M,178M,297M}` — requires `simons-forecasting>=0.1.3`; native `X_df`; 9 quantiles (0.1–0.9); GIFT-Eval and fev-bench CI ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal ACI** | `ConformalIntervals(method=ACI())` — stateless replay of the Gibbs and Candès miscoverage update; works on every model ([v0.1.24](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.24.md)) |
 | Nov 2026 | **Conformal PID** | `ConformalIntervals(method=PID())` — online interval calibration that tracks the error quantile under distribution shift; works on every model ([v0.1.22](https://github.com/TimeCopilot/foundationforecast/blob/main/docs/changelogs/v0.1.22.md)) |
