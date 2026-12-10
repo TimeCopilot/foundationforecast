@@ -5,6 +5,11 @@ jobs:
   - model_key: amazon--chronos-2
     task_name: entsoe_1H
 
+  - model_key: amazon--chronos-3-base
+    task_name: epf_pjm
+  - model_key: amazon--chronos-3-base
+    task_name: entsoe_1H
+
   - model_key: google--timesfm-3.0-pytorch
     task_name: epf_pjm
   - model_key: google--timesfm-3.0-pytorch

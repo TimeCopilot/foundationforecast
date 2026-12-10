@@ -16,6 +16,8 @@ models = [
     Chronos(repo_id="amazon/chronos-bolt-tiny", alias="Chronos-Bolt"),
     Chronos(repo_id="amazon/chronos-2", alias="Chronos-2"),
     Chronos(repo_id="amazon/chronos-2", alias="Chronos-2", batch_size=2),
+    Chronos(repo_id="amazon/chronos-3-tiny", alias="Chronos-3"),
+    Chronos(repo_id="amazon/chronos-3-tiny", alias="Chronos-3", batch_size=2),
     Toto(context_length=256, batch_size=2),
     Toto(
         repo_id="Datadog/Toto-2.0-4m",

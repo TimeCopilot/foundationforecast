@@ -8,6 +8,16 @@ models:
       repo_id: amazon/chronos-2
       batch_size: 64
 
+  # Matches the official submission (autogluon/fev models/chronos-3).
+  amazon--chronos-3-base:
+    class: foundationforecast.models.chronos.Chronos
+    reference_csv: chronos-3-base.csv
+    kwargs:
+      repo_id: amazon/chronos-3-base
+      alias: Chronos-3-Base
+      batch_size: 128
+      cross_learning: true
+
   google--timesfm-3.0-pytorch:
     class: foundationforecast.models.timesfm.TimesFM
     reference_csv: timesfm-3.csv

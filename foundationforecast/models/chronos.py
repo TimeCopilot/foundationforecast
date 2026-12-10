@@ -9,6 +9,7 @@ import torch
 from chronos import (
     BaseChronosPipeline,
     Chronos2Pipeline,
+    Chronos3Pipeline,
     ChronosBoltPipeline,
     ChronosPipeline,
 )
@@ -65,14 +66,27 @@ class ChronosFinetuningConfig:
     save_path: str | Path | None = None
 
 
+_GroupedPipelines = (Chronos2Pipeline, Chronos3Pipeline)
+
+
+def _is_daily_or_coarser(freq: str) -> bool:
+    """Whether a step of ``freq`` spans at least a day (calendar-aware)."""
+    monday = pd.Timestamp("2001-01-01")
+    return monday + pd.tseries.frequencies.to_offset(freq) >= pd.Timestamp("2001-01-02")
+
+
 class _QuantileBatchPredictor:
     """Call ``model.predict_quantiles`` per batch, backing off on CUDA OOM.
 
-    When ``adaptive_batch_size`` is set (Chronos-2 pipelines accept a
-    ``batch_size`` inference argument), a ``torch.cuda.OutOfMemoryError`` halves
-    the inference batch size and retries. The reduced size is kept for later
-    batches. Other pipelines, or a batch size that cannot be halved further,
-    re-raise the error.
+    When ``pass_batch_size`` is set (Chronos-2 and Chronos-3 pipelines accept a
+    ``batch_size`` inference argument), it is forwarded on every call. When
+    ``adaptive_batch_size`` is also set, a ``torch.cuda.OutOfMemoryError``
+    halves the inference batch size and retries. The reduced size is kept for
+    later batches. Otherwise, or when the batch size cannot be halved further,
+    the error is re-raised.
+
+    Cross-learning must not adapt: upstream groups series within each
+    inference batch, so a smaller batch would change the forecasts.
     """
 
     def __init__(
@@ -82,19 +96,23 @@ class _QuantileBatchPredictor:
         prediction_length: int,
         quantile_levels: list[float],
         batch_size: int,
+        pass_batch_size: bool,
         adaptive_batch_size: bool,
+        predict_kwargs: dict[str, Any] | None = None,
     ) -> None:
         self.model = model
         self.kwargs: dict[str, Any] = {
             "prediction_length": prediction_length,
             "quantile_levels": quantile_levels,
+            **(predict_kwargs or {}),
         }
         self.batch_size = batch_size
-        self.adaptive_batch_size = adaptive_batch_size
+        self.pass_batch_size = pass_batch_size
+        self.adaptive_batch_size = pass_batch_size and adaptive_batch_size
 
     def __call__(self, batch: Any) -> Any:
         kwargs = dict(self.kwargs)
-        if self.adaptive_batch_size:
+        if self.pass_batch_size:
             kwargs["batch_size"] = self.batch_size
         while True:
             try:
@@ -124,6 +142,7 @@ class Chronos(ExogCapableForecaster):
         reuse_loaded_model: bool = True,
         exog_strategy: ExogStrategyConfig = "auto",
         prediction_intervals: ConformalIntervals | None = None,
+        cross_learning: bool = False,
     ):
         # ruff: noqa: E501
         """
@@ -167,12 +186,22 @@ class Chronos(ExogCapableForecaster):
                 via the process-wide LRU cache. Set to False to load and
                 release weights on every call. Ignored when
                 ``finetuning_config`` is set.
+            cross_learning (bool, optional): Chronos-2 and Chronos-3 only. When
+                True, the series in an inference batch share information, so a
+                series' forecast depends on the other series in its batch and
+                on ``batch_size``. Defaults to False: each series is forecast
+                on its own. Chronos-3 itself defaults to True.
 
         Notes:
             **Available models:**
 
             | Model ID                                                               | Parameters |
             | ---------------------------------------------------------------------- | ---------- |
+            | [`amazon/chronos-3-large`](https://huggingface.co/amazon/chronos-3-large)   | 1.5B         |
+            | [`amazon/chronos-3-base`](https://huggingface.co/amazon/chronos-3-base)   | 473M         |
+            | [`amazon/chronos-3-small`](https://huggingface.co/amazon/chronos-3-small)   | 156M         |
+            | [`amazon/chronos-3-mini`](https://huggingface.co/amazon/chronos-3-mini)   | 46M         |
+            | [`amazon/chronos-3-tiny`](https://huggingface.co/amazon/chronos-3-tiny)   | 25M         |
             | [`amazon/chronos-2`](https://huggingface.co/amazon/chronos-2)   | 120M         |
             | [`autogluon/chronos-2-synth`](https://huggingface.co/autogluon/chronos-2-synth)   | 120M         |
             | [`autogluon/chronos-2-small`](https://huggingface.co/autogluon/chronos-2-small)   | 28M         |
@@ -194,8 +223,13 @@ class Chronos(ExogCapableForecaster):
 
             - GitHub: [amazon-science/chronos-forecasting](https://github.com/amazon-science/chronos-forecasting)
             - HuggingFace: [amazon/chronos-models](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)
+            - Chronos-3: [blog post](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language) and [model collection](https://huggingface.co/collections/amazon/chronos-3-models)
 
             **Technical Details:**
+
+            - Chronos-3 forecasts 103 native quantiles (0.001 to 0.999) and reads
+              known-future covariates natively. It cannot be finetuned. Text
+              steering and aggregate forecasts are not exposed.
 
             - The model is loaded onto the best available device (GPU if
               available, otherwise CPU).
@@ -215,9 +249,26 @@ class Chronos(ExogCapableForecaster):
             prediction_intervals=prediction_intervals,
         )
         self.finetuning_config = finetuning_config
+        self.cross_learning = cross_learning
 
     def supports_native_futr_exog(self) -> bool:
-        return "chronos-2" in Path(self.repo_id).name.lower()
+        name = Path(self.repo_id).name.lower()
+        return "chronos-2" in name or "chronos-3" in name
+
+    def _predict_kwargs(
+        self,
+        model: BaseChronosPipeline,
+        freq: str | None,
+    ) -> dict[str, Any]:
+        """Inference arguments only Chronos-2 and Chronos-3 accept."""
+        if not isinstance(model, _GroupedPipelines):
+            return {}
+        kwargs: dict[str, Any] = {"cross_learning": self.cross_learning}
+        if isinstance(model, Chronos3Pipeline) and freq is not None:
+            # predict_df enables this for daily or coarser data; match it so
+            # forecasts with and without covariates use the same model setup.
+            kwargs["trend_differencing"] = _is_daily_or_coarser(freq)
+        return kwargs
 
     def _to_chronos2_df(
         self,
@@ -254,7 +305,7 @@ class Chronos(ExogCapableForecaster):
         else:
             quantile_levels = [0.5]
         with self._get_model() as model:
-            if not isinstance(model, Chronos2Pipeline):
+            if not isinstance(model, _GroupedPipelines):
                 return None
             model = self._maybe_finetune(model, df, h, panel=panel)
             pred = model.predict_df(
@@ -263,6 +314,7 @@ class Chronos(ExogCapableForecaster):
                 prediction_length=h,
                 quantile_levels=quantile_levels,
                 batch_size=self.batch_size,
+                cross_learning=self.cross_learning,
                 freq=freq,
             )
         fcst_df = horizon_df[["unique_id", "ds"]].copy()
@@ -317,6 +369,11 @@ class Chronos(ExogCapableForecaster):
         """If finetuning_config is set, finetune the model on df and return it."""
         if self.finetuning_config is None:
             return model
+        if isinstance(model, Chronos3Pipeline):
+            raise ValueError(
+                f"Finetuning is not supported for Chronos-3 ({self.repo_id}); "
+                "set finetuning_config=None."
+            )
         if not hasattr(model, "fit"):
             raise ValueError(
                 f"Finetuning is not supported for model {self.repo_id}; "
@@ -388,8 +445,11 @@ class Chronos(ExogCapableForecaster):
         dataset: TimeSeriesDataset,
         h: int,
         quantiles: list[float] | None,
+        freq: str | None = None,
     ) -> tuple[np.ndarray, np.ndarray | None]:
         """handles distinction between predict and predict_quantiles"""
+        predict_kwargs = self._predict_kwargs(model, freq)
+        grouped = isinstance(model, _GroupedPipelines)
         if quantiles is not None:
             q_min, q_max = self._quantile_range(model)
             backend_qs = backend_quantile_levels(
@@ -403,11 +463,13 @@ class Chronos(ExogCapableForecaster):
                 prediction_length=h,
                 quantile_levels=backend_qs,
                 batch_size=self.batch_size,
-                adaptive_batch_size=isinstance(model, Chronos2Pipeline),
+                pass_batch_size=grouped,
+                adaptive_batch_size=not self.cross_learning,
+                predict_kwargs=predict_kwargs,
             )
             fcsts = [predict_quantiles(batch) for batch in tqdm(dataset)]
             fcsts_quantiles, fcsts_mean = zip(*fcsts, strict=False)
-            if isinstance(model, Chronos2Pipeline):
+            if grouped:
                 fcsts_mean = [f_mean for fcst in fcsts_mean for f_mean in fcst]  # type: ignore
                 fcsts_quantiles = [
                     f_quantile
@@ -426,14 +488,19 @@ class Chronos(ExogCapableForecaster):
                 axis=-1,
             )
         else:
+            if grouped:
+                # Same grouping as the quantile path, so asking for intervals
+                # cannot change which series share a cross-learning batch.
+                predict_kwargs["batch_size"] = self.batch_size
             fcsts = [
                 model.predict(
                     batch,
                     prediction_length=h,
+                    **predict_kwargs,
                 )
                 for batch in tqdm(dataset)
             ]
-            if isinstance(model, Chronos2Pipeline):
+            if grouped:
                 fcsts = [f_fcst for fcst in fcsts for f_fcst in fcst]  # type: ignore
             fcsts = torch.cat(fcsts)
             if isinstance(model, ChronosPipeline):
@@ -445,7 +512,9 @@ class Chronos(ExogCapableForecaster):
                 # in the `predict_quantiles` method
                 # see https://github.com/amazon-science/chronos-forecasting/blob/6a9c8dadac04eb85befc935043e3e2cce914267f/src/chronos/chronos.py#L554
                 fcsts_mean = fcsts.mean(dim=1)  # type: ignore
-            elif isinstance(model, ChronosBoltPipeline | Chronos2Pipeline):
+            elif isinstance(
+                model, ChronosBoltPipeline | Chronos2Pipeline | Chronos3Pipeline
+            ):
                 # for bolt models, `predict` returns a tensor of shape
                 # (batch_size, num_quantiles, prediction_length)
                 # notice that in this case, the method returns the default quantiles
@@ -537,6 +606,7 @@ class Chronos(ExogCapableForecaster):
                 dataset,
                 h,
                 quantiles=qc.quantiles,
+                freq=freq,
             )
         fcst_df[self.alias] = fcsts_mean_np.reshape(-1, 1)
         if qc.quantiles is not None and fcsts_quantiles_np is not None:

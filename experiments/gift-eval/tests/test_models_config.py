@@ -10,6 +10,43 @@ def test_t0_beta_registered_in_models_yaml():
     assert entry["kwargs"]["alias"] == "t0-beta"
 
 
+def test_chronos_3_registered_with_leaderboard_settings():
+    models = load_models_config()
+    entry = models["amazon--chronos-3-base"]
+    assert entry["class"] == "foundationforecast.models.chronos.Chronos"
+    assert entry["reference_slug"] == "Chronos-3 (Base)"
+    kwargs = entry["kwargs"]
+    assert kwargs["repo_id"] == "amazon/chronos-3-base"
+    assert kwargs["cross_learning"] is True
+    assert kwargs["dtype"] == "float16"
+    assert entry["predictor_batch_size"] == kwargs["batch_size"] == 128
+
+
+def test_build_model_resolves_dtype_strings():
+    import torch
+    from src.eval.models import build_model
+
+    model = build_model("amazon--chronos-3-base")
+    assert model.dtype is torch.float16
+
+
+def test_reference_url_quotes_slugs_with_spaces(monkeypatch, tmp_path):
+    import pandas as pd
+    from src.verify import reference
+
+    urls = []
+
+    def fake_read_csv(path, *args, **kwargs):
+        urls.append(str(path))
+        return pd.DataFrame({"dataset": ["m4_weekly/W/short"]})
+
+    monkeypatch.setattr(reference.pd, "read_csv", fake_read_csv)
+    monkeypatch.setattr(reference.pd.DataFrame, "to_csv", lambda *a, **k: None)
+    reference.load_reference_results.cache_clear()
+    reference.load_reference_results("Chronos-3 (Base)", cache_dir=tmp_path)
+    assert urls[0].endswith("/Chronos-3%20%28Base%29/all_results.csv")
+
+
 def test_t0_gamma_registered_with_leaderboard_settings():
     models = load_models_config()
     entry = models["theforecastingcompany--t0-gamma"]

@@ -71,6 +71,22 @@ models:
       alias: Chronos-2
       batch_size: 16
 
+  # Matches the official submission (SalesforceAIResearch/gift-eval
+  # notebooks/chronos-3.ipynb): float16, cross-learning over groups of 128 series.
+  # predictor_batch_size must equal batch_size so each cross-learning group sees
+  # the same 128 series as upstream.
+  amazon--chronos-3-base:
+    class: foundationforecast.models.chronos.Chronos
+    reference_slug: Chronos-3 (Base)
+    max_length: null
+    predictor_batch_size: 128
+    kwargs:
+      repo_id: amazon/chronos-3-base
+      alias: Chronos-3-Base
+      batch_size: 128
+      cross_learning: true
+      dtype: float16
+
   autogluon--chronos-2-synth:
     class: foundationforecast.models.chronos.Chronos
     reference_slug: chronos-2-synth
@@ -405,7 +421,7 @@ models:
 
   tafsut-univariate-base:
     class: foundationforecast.models.tafsut.Tafsut
-    reference_slug: tafsut
+    reference_slug: tafsut-legacy
     kwargs:
       repo_id: Tafsut-FM/tafsut-univariate-base
       alias: tafsut_univariate_base

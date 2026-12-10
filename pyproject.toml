@@ -48,6 +48,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+  "chronos-forecasting>=3.0,<4",
   "gluonts[torch]",
   "granite-tsfm>=0.3.9 ; python_full_version >= '3.11' and python_full_version < '3.14'",
   "h2ofm>=0.43.0 ; python_full_version >= '3.12'",
@@ -59,7 +60,6 @@ dependencies = [
   "tabpfn-time-series>=1.2.0 ; python_full_version < '3.13'",
   "tafsut>=0.1.0",
   "tfc-t0[torch]>=0.6.0 ; python_full_version >= '3.11' and python_full_version < '3.14'",
-  "timecopilot-chronos-forecasting>=0.2.2",
   "timecopilot-kumo-forecast>=0.1.0",
   "timecopilot-timesfm>=0.4.1",
   "timecopilot-timestral>=0.1.0",
