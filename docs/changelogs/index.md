@@ -2,6 +2,7 @@
 
 Welcome to the FoundationForecast Changelog. Here you will find a list of changes, updates, and improvements for each release. Explore the details of each version below.
 
+- [v0.1.26](v0.1.26.md)
 - [v0.1.25](v0.1.25.md)
 - [v0.1.24](v0.1.24.md)
 - [v0.1.23](v0.1.23.md)
