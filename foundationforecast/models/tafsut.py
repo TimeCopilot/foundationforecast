@@ -1,9 +1,10 @@
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 import numpy as np
 import pandas as pd
 import torch
-from tafsut import TafsutModel
+from tafsut import TafsutAdapter, TafsutModel
 from tafsut import forecast as tafsut_forecast
 from tqdm import tqdm
 
@@ -11,28 +12,30 @@ from ..core.conformal import ConformalIntervals
 from ..core.exog.covariates import ExogStrategyConfig
 from ..core.forecaster import ExogCapableForecaster, QuantileConverter, _DataProcessor
 from ..core.quantiles import resolve_quantile_values
-from ..core.utils import PanelData, TimeSeriesDataset
+from ..core.utils import PanelData
 
 
 class Tafsut(ExogCapableForecaster, _DataProcessor):
     """
-    Tafsut is a zero-shot probabilistic univariate time series foundation model.
+    Tafsut is a zero-shot probabilistic time series foundation model.
     It uses a patch-based transformer encoder to produce nine forecast quantiles
     per step from up to 32,768 historical observations. See the
     [official repo](https://github.com/Tafsut-FM/tafsut) and
-    [model card](https://huggingface.co/Tafsut-FM/tafsut-univariate-base) for
+    [FEV model card](https://huggingface.co/Tafsut-FM/tafsut-fev) for
     more details.
     """
 
     def __init__(
         self,
-        repo_id: str = "Tafsut-FM/tafsut-univariate-base",
+        repo_id: str = "Tafsut-FM/tafsut-fev",
         context_length: int = 32_768,
         batch_size: int = 64,
         alias: str = "Tafsut",
         reuse_loaded_model: bool = True,
         exog_strategy: ExogStrategyConfig = "auto",
         prediction_intervals: ConformalIntervals | None = None,
+        *,
+        adapter_repo_id: str | None = None,
     ):
         """
         Initialize Tafsut time series foundation model.
@@ -40,7 +43,7 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
         Args:
             repo_id (str, optional): The Hugging Face Hub model ID or local path to
                 load the Tafsut model from. Defaults to
-                "Tafsut-FM/tafsut-univariate-base".
+                "Tafsut-FM/tafsut-fev".
             context_length (int, optional): Maximum context length (input window
                 size) for the model. Controls how much history is used for each
                 forecast. Defaults to 32,768. Inputs longer than this are
@@ -62,9 +65,7 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
             **Resources:**
 
             - GitHub: [Tafsut-FM/tafsut](https://github.com/Tafsut-FM/tafsut)
-            - HuggingFace: [Tafsut-FM/tafsut-univariate-base](
-                https://huggingface.co/Tafsut-FM/tafsut-univariate-base
-              )
+            - Hugging Face: [Tafsut FEV](https://huggingface.co/Tafsut-FM/tafsut-fev)
 
             **Technical Details:**
 
@@ -72,7 +73,8 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
               available, otherwise CPU).
             - Tafsut outputs nine fixed quantiles (0.1 through 0.9).
             - Missing values in the context are handled natively via NaN.
-            - Univariate only; no covariates or cross-series structure.
+            - The adapter uses up to 16 numeric covariate columns, 8,192 recent
+              history steps, and a horizon of up to 1,024 steps.
         """
         super().__init__(
             reuse_loaded_model=reuse_loaded_model,
@@ -80,6 +82,7 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
             prediction_intervals=prediction_intervals,
         )
         self.repo_id = repo_id
+        self.adapter_repo_id = adapter_repo_id
         self.context_length = context_length
         self.batch_size = batch_size
         self.alias = alias
@@ -92,59 +95,126 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
         return model
 
     @contextmanager
-    def _get_model(self) -> TafsutModel:
+    def _get_model(self) -> Iterator[TafsutModel]:
         with self._cached_model(self._load_model) as model:
             yield model
 
-    def _predict_batch(
+    @contextmanager
+    def _get_model_with_adapter(
         self,
-        model: TafsutModel,
-        batch: list[torch.Tensor],
-        h: int,
-        quantiles: list[float] | None,
-        supported_quantiles: list[float],
-    ) -> tuple[np.ndarray, np.ndarray | None]:
-        context = self._prepare_and_validate_context(batch)
-        if context.shape[1] > self.context_length:
-            context = context[..., -self.context_length :]
-        context_np = context.detach().cpu().to(torch.float32).numpy()
-        fcst = tafsut_forecast(model, context_np, horizon=h)
-        if isinstance(fcst, torch.Tensor):
-            fcst_np = fcst.detach().cpu().numpy()
-        else:
-            fcst_np = np.asarray(fcst)
-        fcst_np = np.sort(fcst_np, axis=-1)
-        fcst_mean_np = fcst_np[..., supported_quantiles.index(0.5)]
-        fcst_quantiles_np = fcst_np if quantiles is not None else None
-        return fcst_mean_np, fcst_quantiles_np
+    ) -> Iterator[tuple[TafsutModel, TafsutAdapter]]:
+        adapter_repo_id = self.adapter_repo_id
+        assert adapter_repo_id is not None
 
-    def _predict(
+        def load() -> tuple[TafsutModel, TafsutAdapter]:
+            model = self._load_model()
+            adapter = TafsutAdapter.from_pretrained(adapter_repo_id, device=self.device)
+            adapter.eval()
+            return model, adapter
+
+        key = f"{self._model_cache_prefix()}:adapter:{adapter_repo_id}:{self.device}"
+        with self._cached_model(load, cache_key=key) as pair:
+            yield pair
+
+    def supports_native_futr_exog(self) -> bool:
+        return self.adapter_repo_id is not None
+
+    def _batch_context(self, batch: list[torch.Tensor]) -> np.ndarray:
+        context = self._prepare_and_validate_context(batch)
+        return context[:, -self.context_length :].detach().cpu().numpy()
+
+    @staticmethod
+    def _as_sorted_quantiles(forecast: torch.Tensor | np.ndarray) -> np.ndarray:
+        if isinstance(forecast, torch.Tensor):
+            forecast = forecast.detach().cpu().numpy()
+        return np.sort(forecast, axis=-1)
+
+    def _format_forecast(
         self,
-        model: TafsutModel,
-        dataset: TimeSeriesDataset,
-        h: int,
-        quantiles: list[float] | None,
+        fcst_df: pd.DataFrame,
+        forecasts: list[np.ndarray],
         supported_quantiles: list[float],
-    ) -> tuple[np.ndarray, np.ndarray | None]:
-        fcsts = [
-            self._predict_batch(
-                model,
-                batch,
-                h,
-                quantiles,
-                supported_quantiles,
+        level: list[int | float] | None,
+        quantiles: list[float] | None,
+    ) -> pd.DataFrame:
+        qc = QuantileConverter(level=level, quantiles=quantiles)
+        values = np.concatenate(forecasts, axis=0)
+        fcst_df[self.alias] = values[..., supported_quantiles.index(0.5)].reshape(-1)
+        if qc.quantiles is not None:
+            resolved = resolve_quantile_values(
+                supported_quantiles, values, qc.quantiles
             )
-            for batch in tqdm(dataset)
-        ]
-        fcsts_mean_tp, fcsts_quantiles_tp = zip(*fcsts, strict=False)
-        fcsts_mean_np = fcsts_mean_tp[0]
-        if fcsts_mean_tp[0].shape != tuple():
-            fcsts_mean_np = np.concatenate(fcsts_mean_tp)
-        if quantiles is not None:
-            fcsts_quantiles_np = np.concatenate(fcsts_quantiles_tp)
-        else:
-            fcsts_quantiles_np = None
-        return fcsts_mean_np, fcsts_quantiles_np
+            fcst_df = self._assign_quantile_forecasts(
+                fcst_df, self.alias, qc.quantiles, resolved
+            )
+            fcst_df = qc.maybe_convert_quantiles_to_level(fcst_df, models=[self.alias])
+        return fcst_df
+
+    def _forecast_native_futr_exog(
+        self,
+        df: pd.DataFrame,
+        h: int,
+        freq: str | None,
+        level: list[int | float] | None,
+        quantiles: list[float] | None,
+        panel: PanelData | None,
+        horizon_df: pd.DataFrame,
+        futr_exog_list: list[str],
+    ) -> pd.DataFrame:
+        freq = self._maybe_infer_freq(df, freq)
+        dataset = self._make_timeseries_dataset(
+            df, batch_size=self.batch_size, dtype=self.dtype, panel=panel
+        )
+        fcst_df = dataset.make_future_dataframe(h=h, freq=freq)
+
+        # Verify the forecast grid and put future covariates in dataset order.
+        horizon_keys = pd.MultiIndex.from_arrays(
+            [horizon_df["unique_id"], pd.to_datetime(horizon_df["ds"])]
+        )
+        positions = horizon_keys.get_indexer(pd.MultiIndex.from_frame(fcst_df))
+        if (positions < 0).any():
+            raise ValueError(
+                "X_df timestamps must match the forecast grid for each series."
+            )
+        uids = np.asarray(dataset.uids)
+        n_covariates = len(futr_exog_list)
+        future = (
+            horizon_df.iloc[positions][futr_exog_list]
+            .to_numpy(dtype=np.float32, na_value=np.nan)
+            .reshape(len(uids), h, n_covariates)
+            .swapaxes(1, 2)
+        )
+        history = df.groupby("unique_id", observed=True)[futr_exog_list]
+
+        forecasts = []
+        with self._get_model_with_adapter() as (model, adapter):
+            for batch in tqdm(dataset):
+                context = self._batch_context(batch)
+                width = context.shape[-1]
+                start = (dataset.current_batch - 1) * dataset.batch_size
+                end = start + len(batch)
+                past = np.full((len(batch), n_covariates, width), np.nan, np.float32)
+                for row, uid in enumerate(uids[start:end]):
+                    values = (
+                        history.get_group(uid)
+                        .iloc[-width:]
+                        .to_numpy(dtype=np.float32, na_value=np.nan)
+                    )
+                    past[row, :, -len(values) :] = values.T
+                prediction = tafsut_forecast(
+                    model,
+                    context,
+                    horizon=h,
+                    adapter=adapter,
+                    past_covariates=past,
+                    future_covariates=future[start:end],
+                )
+                forecasts.append(self._as_sorted_quantiles(prediction))
+            supported_quantiles = list(adapter.cfg.quantiles)
+
+        return self._format_forecast(
+            fcst_df, forecasts, supported_quantiles, level, quantiles
+        )
 
     def _forecast_univariate(
         self,
@@ -202,38 +272,18 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
                 identifiers as the input DataFrame.
         """
         freq = self._maybe_infer_freq(df, freq)
-        qc = QuantileConverter(level=level, quantiles=quantiles)
         dataset = self._make_timeseries_dataset(
-            df,
-            batch_size=self.batch_size,
-            dtype=self.dtype,
-            panel=panel,
+            df, batch_size=self.batch_size, dtype=self.dtype, panel=panel
         )
         fcst_df = dataset.make_future_dataframe(h=h, freq=freq)
         with self._get_model() as model:
             supported_quantiles = list(model.cfg.quantiles)
-            fcsts_mean_np, fcsts_quantiles_np = self._predict(
-                model,
-                dataset,
-                h,
-                quantiles=supported_quantiles if qc.quantiles is not None else None,
-                supported_quantiles=supported_quantiles,
-            )
-        fcst_df[self.alias] = fcsts_mean_np.reshape(-1, 1)
-        if qc.quantiles is not None and fcsts_quantiles_np is not None:
-            fcsts_quantiles_np = resolve_quantile_values(
-                supported_quantiles,
-                fcsts_quantiles_np,
-                qc.quantiles,
-            )
-            fcst_df = self._assign_quantile_forecasts(
-                fcst_df,
-                self.alias,
-                qc.quantiles,
-                fcsts_quantiles_np,
-            )
-            fcst_df = qc.maybe_convert_quantiles_to_level(
-                fcst_df,
-                models=[self.alias],
-            )
-        return fcst_df
+            forecasts = [
+                self._as_sorted_quantiles(
+                    tafsut_forecast(model, self._batch_context(batch), horizon=h)
+                )
+                for batch in tqdm(dataset)
+            ]
+        return self._format_forecast(
+            fcst_df, forecasts, supported_quantiles, level, quantiles
+        )
