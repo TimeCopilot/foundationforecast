@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 import numpy as np
@@ -35,7 +35,7 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
         exog_strategy: ExogStrategyConfig = "auto",
         prediction_intervals: ConformalIntervals | None = None,
         *,
-        adapter_repo_id: str | None = None,
+        adapter_repo_id: str | None = "Tafsut-FM/tafsut-adapter",
     ):
         """
         Initialize Tafsut time series foundation model.
@@ -60,6 +60,9 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
                 loaded checkpoint weights across repeated ``forecast()`` calls
                 via the process-wide LRU cache. Set to False to load and
                 release weights on every call.
+            adapter_repo_id: Hub ID or local path for the pretrained covariate
+                adapter. The default adapter loads only when using covariates.
+                Set to None to disable the adapter.
 
         Notes:
             **Resources:**
@@ -188,6 +191,22 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
 
         forecasts = []
         with self._get_model_with_adapter() as (model, adapter):
+            forecast_source: (
+                TafsutModel | Callable[[torch.Tensor, torch.Tensor, int], torch.Tensor]
+            ) = model
+            quantile_levels = None
+            if isinstance(model, TafsutModel):
+                # The legacy format supplies quantiles through the SDK's callable API.
+                def forecast_legacy(
+                    context: torch.Tensor, mask: torch.Tensor, horizon: int
+                ) -> torch.Tensor:
+                    return tafsut_forecast(
+                        model, context, context_mask=mask, horizon=horizon
+                    )
+
+                forecast_source = forecast_legacy
+                quantile_levels = list(model.cfg.quantiles)
+
             for batch in tqdm(dataset):
                 context = self._batch_context(batch)
                 width = context.shape[-1]
@@ -202,12 +221,13 @@ class Tafsut(ExogCapableForecaster, _DataProcessor):
                     )
                     past[row, :, -len(values) :] = values.T
                 prediction = tafsut_forecast(
-                    model,
+                    forecast_source,
                     context,
                     horizon=h,
                     adapter=adapter,
                     past_covariates=past,
                     future_covariates=future[start:end],
+                    quantile_levels=quantile_levels,
                 )
                 forecasts.append(self._as_sorted_quantiles(prediction))
             supported_quantiles = list(adapter.cfg.quantiles)
