@@ -48,6 +48,7 @@ nav:
           - Timestral: examples/timestral-family.ipynb
           - T0: examples/t0-family.ipynb
           - TimeH2O: examples/timeh2o-family.ipynb
+          - ChakraTS: examples/chakrats-family.ipynb
       - Finetuning: examples/finetuning.ipynb
   - API Reference:
       - api/forecaster.md
