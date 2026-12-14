@@ -47,7 +47,7 @@ FoundationForecast uses **`supports_native_futr_exog()`** on the forecaster inst
 | **Tabby** | any | No | Use `exog_strategy=False` in multi-model runs |
 | **TabPFN** | any | No | Use `exog_strategy=False` in multi-model runs |
 | **T0** | `theforecastingcompany/t0-alpha`, `theforecastingcompany/t0-beta`, `theforecastingcompany/t0-gamma` | Yes | `future_covariates` in `tfc-t0` |
-| **Tafsut** | `Tafsut-FM/tafsut-{gift,fev,synth}` with `adapter_repo_id="Tafsut-FM/tafsut-adapter"` | Yes | Up to 16 numeric covariates and a 1,024-step horizon |
+| **Tafsut** | `Tafsut-FM/tafsut-{gift,fev,synth,univariate-base}` with the default covariate adapter | Yes | Up to 16 numeric covariates and a 1,024-step horizon |
 | **TiRex** | checkpoint `TiRex-2` or `TiRex-2-*`, e.g. `NX-AI/TiRex-2` | Yes | TiRex 1.0 (e.g. `NX-AI/TiRex`) → error with `X_df` |
 | **TimeH2O** | `h2oai/timeh2o-v1` (any `repo_id` without `tiny`) | Yes | `future_covariates` in `h2ofm`; `h2oai/timeh2o-v1-tiny` → error with `X_df` |
 | **TimeGPT** | any Nixtla `model=` id (e.g. `timegpt-1`, `timegpt-2`) | Yes | Hosted API via `X_df` |
@@ -60,21 +60,24 @@ same native rules apply per checkpoint.
 
 ### Tafsut covariate adapter
 
-Pair an adapter with a Tafsut backbone by setting `adapter_repo_id`. FEV is the
-default backbone and the released pairing for covariate forecasting. The
-`repo_id` and `adapter_repo_id` arguments accept Hugging Face model IDs or local
-checkpoint directories.
+Tafsut uses the pretrained `Tafsut-FM/tafsut-adapter` by default for zero-shot
+covariate forecasts. FEV is the default backbone, and the same adapter works with
+GIFT, Synth, and the legacy univariate checkpoint. Select another backbone or
+adapter with `repo_id` or `adapter_repo_id`. Both accept Hugging Face model IDs
+or local checkpoint directories.
 
 ```python
 from foundationforecast.models import Tafsut
 
-tafsut = Tafsut(adapter_repo_id="Tafsut-FM/tafsut-adapter")
+tafsut = Tafsut()
 ```
 
 Supply historical values in `df` and horizon values in `X_df`. Both frames use
 the same numeric covariate columns. Use `NaN` in `X_df` for a covariate whose
-values are only observed in the past. The adapter runs when `X_df` is supplied.
-It uses up to 8,192 recent history steps and forecasts up to 1,024 steps per call.
+values are only observed in the past. The adapter loads only for covariate
+forecasts. Set `exog_strategy=False` to ignore covariates, or set
+`adapter_repo_id=None` to disable the adapter. The adapter uses up to 8,192 recent
+history steps and raises `ValueError` above 16 covariates or 1,024 forecast steps.
 For `cross_validation()`, choose only columns known throughout each holdout window with
 `futr_exog_list`.
 
