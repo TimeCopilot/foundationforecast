@@ -151,7 +151,7 @@ def test_validate_wrong_h_per_series():
 
 def test_non_native_auto_raises_with_x_df():
     df, X_df = _panel()
-    model = Tafsut()
+    model = Tafsut(adapter_repo_id=None)
     with pytest.raises(ValueError, match="does not support known-future"):
         model.forecast(df=df, h=3, freq="D", X_df=X_df)
 

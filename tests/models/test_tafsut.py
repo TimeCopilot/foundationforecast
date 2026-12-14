@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from tafsut import TafsutModel
 
 from foundationforecast import FoundationForecast
 from foundationforecast.models.tafsut import Tafsut
@@ -68,19 +69,17 @@ def backend(monkeypatch):
     return backbone_loader, adapter_loader, forecast
 
 
-def test_default_checkpoint_is_fev():
+def test_default_checkpoints():
     model = Tafsut()
 
     assert model.repo_id == "Tafsut-FM/tafsut-fev"
-    assert model.adapter_repo_id is None
+    assert model.adapter_repo_id == "Tafsut-FM/tafsut-adapter"
 
 
 def test_forecast_with_adapter_aligns_batches(panel, backend):
     df, X_df = panel
     backbone_loader, adapter_loader, forecast = backend
     model = Tafsut(
-        repo_id="Tafsut-FM/tafsut-fev",
-        adapter_repo_id="Tafsut-FM/tafsut-adapter",
         context_length=3,
         batch_size=2,
         reuse_loaded_model=False,
@@ -113,13 +112,38 @@ def test_forecast_with_adapter_aligns_batches(panel, backend):
     np.testing.assert_array_equal(last.kwargs["future_covariates"][0, 0], [5, 6])
 
 
+def test_adapter_uses_callable_prior_for_legacy_checkpoint(panel, backend):
+    df, X_df = panel
+    backbone_loader, adapter_loader, forecast = backend
+    cfg = SimpleNamespace(quantiles=[q / 10 for q in range(1, 10)])
+    legacy = Mock(spec=TafsutModel, cfg=cfg)
+    backbone_loader.return_value = legacy
+    predict = forecast.side_effect
+    model = Tafsut(repo_id="local-legacy-checkpoint", reuse_loaded_model=False)
+
+    def predict_with_legacy_prior(source, context, horizon, **kwargs):
+        if source is legacy:
+            assert torch.equal(kwargs["context_mask"], context.isfinite())
+        else:
+            assert kwargs["quantile_levels"] == cfg.quantiles
+            targets = torch.as_tensor(context)
+            prior = source(targets, targets.isfinite(), horizon)
+            assert prior.shape == (len(targets), horizon, len(cfg.quantiles))
+        return predict(source, context, horizon, **kwargs)
+
+    forecast.side_effect = predict_with_legacy_prior
+    result = FoundationForecast(models=[model]).forecast(df, h=2, freq="D", X_df=X_df)
+
+    np.testing.assert_array_equal(result["Tafsut"], [1, 2, 3, 4, 5, 6])
+    backbone_loader.assert_called_once_with(model.repo_id, device=model.device)
+    adapter_loader.assert_called_once_with(model.adapter_repo_id, device=model.device)
+
+
 def test_adapter_is_optional_and_respects_exog_strategy(panel, backend):
     df, X_df = panel
     backbone_loader, adapter_loader, forecast = backend
-    model = Tafsut(adapter_repo_id="local-adapter", reuse_loaded_model=False)
-    disabled = Tafsut(
-        adapter_repo_id="local-adapter", exog_strategy=False, reuse_loaded_model=False
-    )
+    model = Tafsut(reuse_loaded_model=False)
+    disabled = Tafsut(exog_strategy=False, reuse_loaded_model=False)
     expected = model.forecast(df, h=2, freq="D", level=[80])
     result = disabled.forecast(df, h=2, freq="D", level=[80], X_df=X_df)
 
@@ -133,7 +157,7 @@ def test_adapter_is_optional_and_respects_exog_strategy(panel, backend):
     )
 
     with pytest.raises(ValueError, match="does not support known-future"):
-        Tafsut().forecast(df, h=2, freq="D", X_df=X_df)
+        Tafsut(adapter_repo_id=None).forecast(df, h=2, freq="D", X_df=X_df)
 
 
 def test_adapter_rejects_misaligned_future_timestamps(panel, backend):
