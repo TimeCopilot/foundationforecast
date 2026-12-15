@@ -89,6 +89,8 @@ def test_prepare_level_and_quantiles_with_levels():
         ([0.1, 0.5, 0.9], [80]),
         ([0.1, 0.5, 0.2, 0.9], [60, 80]),
         ([0.5], None),
+        ([0.28, 0.72], [44]),
+        ([0.151, 0.43], [14, 69.8]),
     ],
 )
 def test_prepare_level_and_quantiles_with_quantiles(quantiles, expected_level):
