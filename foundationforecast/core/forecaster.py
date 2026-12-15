@@ -39,6 +39,7 @@ from .exog.covariates import (
 from .quantiles import (
     assert_unique_quantile_column_names,
     quantile_column_name,
+    quantile_milli,
     quantile_percent_suffix,
     validate_levels,
     validate_quantiles,
@@ -781,7 +782,9 @@ class QuantileConverter:
             return level, quantiles, True
         if level is None and quantiles is not None:
             quantiles = validate_quantiles(quantiles)
-            level = sorted({abs(int(100 - 200 * q)) for q in quantiles if q != 0.5})
+            level = sorted(
+                {QuantileConverter._quantile_to_level(q) for q in quantiles if q != 0.5}
+            )
             return level or None, quantiles, False
         return None, None, False
 
@@ -791,6 +794,11 @@ class QuantileConverter:
         q_lo = alpha / 2
         q_hi = 1 - q_lo
         return q_lo, q_hi
+
+    @staticmethod
+    def _quantile_to_level(q: float) -> int | float:
+        tenths = abs(1000 - 2 * quantile_milli(q))
+        return tenths // 10 if tenths % 10 == 0 else tenths / 10
 
     def maybe_convert_level_to_quantiles(
         self,
@@ -810,9 +818,8 @@ class QuantileConverter:
                 if q == 0.5:
                     col = model
                 else:
-                    lv = int(100 - 200 * q)
-                    hi_or_lo = "lo" if lv > 0 else "hi"
-                    lv = abs(lv)
+                    hi_or_lo = "lo" if q < 0.5 else "hi"
+                    lv = self._quantile_to_level(q)
                     col = f"{model}-{hi_or_lo}-{lv}"
                 q_col = quantile_column_name(model, q)
                 df = ufp.assign_columns(df, q_col, df[col])
