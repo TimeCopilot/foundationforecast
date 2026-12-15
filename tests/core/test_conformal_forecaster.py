@@ -257,6 +257,17 @@ def test_finite_sample_quantiles_match_level_bounds_and_keep_median():
     assert not any("-lo-" in col or "-hi-" in col for col in quantiles)
 
 
+def test_conformal_quantiles_off_the_half_percent_grid():
+    model = _MeanForecaster(prediction_intervals=ConformalIntervals(n_windows=9))
+    df = _panel(length=40)
+    quantiles = model.forecast(df, h=2, freq="D", quantiles=[0.151, 0.28, 0.72])
+    levels = model.forecast(df, h=2, freq="D", level=[44, 69, 70])
+    np.testing.assert_array_equal(quantiles["Mean-q-28"], levels["Mean-lo-44"])
+    np.testing.assert_array_equal(quantiles["Mean-q-72"], levels["Mean-hi-44"])
+    assert (quantiles["Mean-q-15.1"] > levels["Mean-lo-70"]).all()
+    assert (quantiles["Mean-q-15.1"] < levels["Mean-lo-69"]).all()
+
+
 @pytest.mark.parametrize(
     "kwargs", [{"level": [80, 95]}, {"quantiles": [0.025, 0.1, 0.9, 0.975]}]
 )
