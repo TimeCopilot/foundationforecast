@@ -1,5 +1,6 @@
 # `foundationforecast.models`
 
+::: foundationforecast.models.chakrats.ChakraTS
 ::: foundationforecast.models.chakrats_os.ChakraTSOS
     options:
         show_root_heading: true
