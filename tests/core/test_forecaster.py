@@ -4,7 +4,9 @@ import pytest
 
 from tests.helpers import (
     DummyModel,
+    ExogSpyModel,
     SeasonalNaiveModel,
+    generate_panel_with_futr_exog,
     generate_series,
     generate_series_with_anomalies,
 )
@@ -324,6 +326,30 @@ def test_detect_anomalies_short_series_error():
     )
     with pytest.raises(ValueError, match="Cannot perform anomaly detection"):
         model.detect_anomalies(df, h=5, freq="D")
+
+
+def test_detect_anomalies_exog_on_df():
+    """Exog columns in df are forwarded through CV into each fold."""
+    h = 3
+    n_series = 2
+    df, _, exog_cols = generate_panel_with_futr_exog(n_series, freq="D", h=h)
+    model = ExogSpyModel()
+    result = model.detect_anomalies(df, h=h, freq="D", n_windows=2)
+    assert len(model.horizon_dfs) == 2
+    assert len(result) == n_series * 2 * h
+    # Each fold should have received the exog columns
+    seen = pd.concat(model.horizon_dfs, ignore_index=True)
+    for col in exog_cols:
+        assert col in seen.columns
+
+
+def test_detect_anomalies_exog_strategy_false_ignores_exog():
+    h = 3
+    df, _, exog_cols = generate_panel_with_futr_exog(1, freq="D", h=h)
+    model = ExogSpyModel(exog_strategy=False)
+    result = model.detect_anomalies(df, h=h, freq="D", n_windows=2)
+    assert model.horizon_dfs == []
+    assert len(result) > 0
 
 
 def test_validate_input():

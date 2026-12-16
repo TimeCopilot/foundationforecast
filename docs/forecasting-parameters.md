@@ -56,6 +56,10 @@ When calling `detect_anomalies()` without `h`:
 anomalies_df = ff.detect_anomalies(df=df, freq="MS", level=99)
 ```
 
+`detect_anomalies()` also accepts known-future covariates, like `cross_validation()`:
+keep exog columns in `df` and optionally pass `futr_exog_list`. See
+[Exogenous variables](exogenous-variables.md#anomaly-detection).
+
 ## Choosing sensible values
 
 * **`freq`** must match your data's timestamp spacing. Irregular or gapped series may fail inference.
